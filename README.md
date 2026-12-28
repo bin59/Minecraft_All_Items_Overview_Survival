@@ -172,3 +172,97 @@ python update_dataset.py --offline
 3. **这是原版 Java 版物品类型数据**，不含模组物品；模组中文名可用 `CFPATools/i18n-dict` 词典补充。
 4. **材质与语言文本版权归 Mojang Studios**，遵循 Minecraft EULA；`mcmeta`、`minecraft-data` 等是社区非官方项目，各自代码/数据许可见其仓库，商用或公开发布前请核对许可要求；`CFPATools/i18n-dict` 词典为 CC BY-NC-SA 4.0。
 5. 61 个使用 `minecraft:special` / 动态模型（旗帜、箱子、潜影盒、头颅等）的物品，其图标是原版材质中的近似代表贴图，已在 `icon.approximate` 标注；若网页要 100% 还原这些物品的 3D 外观，需要按原版 item definition 做特殊模型渲染（可参考 `mcmeta` 的 `atlas` 分支或 `misode.github.io` 的实现）。
+
+---
+
+## 七、查询组件与网页（`viewer/`）
+
+一份数据，三种用法；`mc-item-search.js` 已内联 1686 条精简属性 + 1247 张图标，**零依赖、无构建、双击 `index.html` 即可离线使用**。
+
+| 文件 | 用途 |
+| --- | --- |
+| `viewer/index.html` | 独立查询网页，也可直接作为 iframe 源；页头「嵌入代码」可一键复制 |
+| `viewer/mc-item-search.js` | 自包含 Web Component `<mc-item-search>`（约 1.6 MB，含全部数据与图标） |
+| `viewer/McItemSearch.vue` | Vue 3 单文件组件，可接入已有 Vue 项目 |
+| `viewer/widget.template.js` + `viewer/build.py` | 组件源码与打包脚本；更新数据集后运行 `python viewer/build.py` 重新生成 |
+
+### 1. 独立网页 / iframe 嵌入
+
+```
+双击打开 viewer/index.html
+iframe: <iframe src="viewer/index.html?embed=1" style="width:100%;height:680px;border:0"></iframe>
+```
+
+URL 参数可预设状态：`?embed=1&lang=zh&category=武器&query=钻石&theme=dark&compact=1`。
+
+### 2. 一行脚本嵌入任意网页
+
+```html
+<script src="./mc-item-search.js"></script>
+<mc-item-search lang="zh"></mc-item-search>
+<script>
+  document.querySelector('mc-item-search').addEventListener('mc-item-select', e => {
+    console.log(e.detail.item); // 选中物品的完整精简对象
+  });
+</script>
+```
+
+属性：`lang="zh|en"`、`category="武器"`、`query="钻石"`、`theme="light|dark"`、`compact`、`embed`。
+方法：`el.search('钻石')`、`el.select(item)`、`el.getSelected()`。事件：`mc-item-select`（冒泡，`detail.item`）。
+
+功能：中英文/ID/标签实时搜索、分类与属性筛选、多字段排序、详情面板（附魔/耐久/伤害/燃料/堆肥/标签）、一键复制 ID 与语言键、滚动分批加载、`/` 快捷键聚焦。Shadow DOM 样式隔离，支持通过 `--mc-*` CSS 变量改主题。
+
+### 3. Vue 3 项目集成
+
+```vue
+<script setup>
+import McItemSearch from './viewer/McItemSearch.vue'
+import items from './minecraft-items-26.4.1.json'
+</script>
+<template>
+  <McItemSearch :items="items.items" icon-base="./" @select="item => console.log(item)" />
+</template>
+```
+
+`iconBase` 指向 `icons/` 的父目录（组件按 `iconBase + icon.file` 拼图标路径）。
+
+### 4. 数据更新联动
+
+```bash
+python update_dataset.py        # 重新采集最新正式版 JSON / CSV / lang / icons
+python viewer/build.py          # 重新打包 mc-item-search.js（前端零改动）
+```
+
+---
+
+## 八、同质项目与原创性说明（2026-12-28 调研）
+
+**结论：品类不是原创，数据不是原创，`viewer/` 代码是独立实现但功能同质。**
+
+| 层面 | 判定 | 说明 |
+| --- | --- | --- |
+| 「Minecraft 物品查询网页」 | 早有同类，非首创 | 搜索 + 分类 + 筛选 + 属性详情是这类工具的通用功能范式 |
+| 数据集 | 原料全部来自上游 | 物品/组件/标签取自 Mojang 官方与 `misode/mcmeta`；中文名取自官方 `zh_cn.json`；贴图为 Mojang 原版材质 |
+| 本仓库自建部分 | 加工流水线原创 | `update_dataset.py` 的采集合并、8 类自动归类、燃料/堆肥 provider 解析、27 列 CSV 扁平化、双语 lang 打包 |
+| `viewer/` 组件与网页 | 从零独立实现，无代码抄袭 | Web Component、Vue SFC、Shadow DOM、图标内联打包脚本均为本仓库新写，未引用下列项目代码 |
+
+### 已知同类项目
+
+| 项目 | 地址 | 与本项目关系 |
+| --- | --- | --- |
+| **Datapack Codex - Every item** | https://elkonia.com/datapack_codex/vanilla-items.html | 同为 Java 26.4 的 1686 物品默认组件汇总网页；本仓库数据采集时以其作人工核对基准 |
+| **L3-N0X/minecraft-item-list** | https://github.com/L3-N0X/minecraft-item-list | 交互式物品查询 + 高级筛选 + schema 校验编辑器，已支持 26.4（MIT） |
+| **JoakimThorsen/MCPropertyEncyclopedia** | https://JoakimThorsen.github.io/MCPropertyEncyclopedia | 按属性查看/筛选/排序方块、实体与物品，长期维护 |
+| **codenius/MinecraftItemsIndex** | https://github.com/codenius/MinecraftItemsIndex | 物品 ID / 堆叠等属性查询站（GPL-3.0） |
+| **JEI-web** | https://github.com/MicIsHere/jei-web | 物品浏览 + 配方查询与合成规划（MPL-2.0），仅设计灵感来自 JEI |
+| **MCID** | https://www.minebbs.com/threads/mcid-minecraft.25928/ | 中文基岩版物品 ID 查询站 |
+
+### 本仓库的差异点（实现取舍，非品类创新）
+
+- **单文件自包含**：`mc-item-search.js` 内联 1686 条精简属性 + 1247 张图标 base64，`file://` 双击、iframe、外站嵌入均离线可用，无需附图目录或后端；
+- **双形态交付**：零依赖 Web Component（Shadow DOM 隔离）+ Vue 3 SFC；
+- **中文优先**：直接使用 Mojang 官方 `zh_cn.json` 译名，附 `lang_key` 一键复制。
+
+### 许可口径
+
+Mojang 的材质与语言文本版权归 Mojang Studios，按 Minecraft EULA 使用，不可当作自有版权再分发；上表各开源项目的代码许可独立，如需借鉴其代码须遵守各自 LICENSE。若后续要拉开差异，优先扩展配方、掉落表或方块 3D 预览，而非继续堆叠同类查询功能。
